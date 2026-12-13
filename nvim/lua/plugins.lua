@@ -193,6 +193,26 @@ require("lazy").setup({
         end,
     },
 
+    -- LSP progress (shows when rust-analyzer is still indexing)
+    {
+        'j-hui/fidget.nvim',
+        opts = {},
+    },
+
+    -- Diagnostics / symbols list. Prefix is <leader>t because <leader>x is save and quit
+    {
+        'folke/trouble.nvim',
+        cmd = "Trouble",
+        opts = {},
+        keys = {
+            { "<leader>tt", "<cmd>Trouble diagnostics toggle<cr>", desc = "Diagnostics (project)" },
+            { "<leader>tb", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", desc = "Diagnostics (buffer)" },
+            { "<leader>ts", "<cmd>Trouble symbols toggle focus=false<cr>", desc = "Symbols" },
+            { "<leader>tl", "<cmd>Trouble lsp toggle focus=false win.position=right<cr>", desc = "LSP definitions/references" },
+            { "<leader>tq", "<cmd>Trouble qflist toggle<cr>", desc = "Quickfix list" },
+        },
+    },
+
     {
         'numToStr/Comment.nvim',
         dependencies={

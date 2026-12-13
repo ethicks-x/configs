@@ -9,6 +9,18 @@ require('mason').setup({
     },
 })
 
+-- Diagnostic symbols, used by both the sign column and the statusline (needs a Nerd Font)
+vim.diagnostic.config({
+    signs = {
+        text = {
+            [vim.diagnostic.severity.ERROR] = " ",
+            [vim.diagnostic.severity.WARN]  = " ",
+            [vim.diagnostic.severity.INFO]  = " ",
+            [vim.diagnostic.severity.HINT]  = " ",
+        },
+    },
+})
+
 -- 2. Diagnostic Keymaps
 local opts = { noremap = true, silent = true }
 vim.keymap.set('n', '<space>e', vim.diagnostic.open_float, opts)
