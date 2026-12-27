@@ -222,4 +222,8 @@ require("lazy").setup({
             require("config.comment")
         end
     },
+
+    {
+        'vyfor/cord.nvim'
+    },
 })
