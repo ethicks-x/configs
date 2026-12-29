@@ -28,12 +28,53 @@ vim.keymap.set('n', '[d', function() vim.diagnostic.jump({ count = -1, float = t
 vim.keymap.set('n', ']d', function() vim.diagnostic.jump({ count = 1, float = true }) end, opts)
 vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist, opts)
 
+-- Ruff: sort imports, then format. Synchronous so it finishes before a save.
+local function ruff_format(bufnr)
+    local client = vim.lsp.get_clients({ bufnr = bufnr, name = 'ruff' })[1]
+    if not client then return false end
+
+    local last = vim.api.nvim_buf_line_count(bufnr)
+    local response = client:request_sync('textDocument/codeAction', {
+        textDocument = vim.lsp.util.make_text_document_params(bufnr),
+        range = { start = { line = 0, character = 0 }, ['end'] = { line = last, character = 0 } },
+        context = { only = { 'source.organizeImports.ruff' }, diagnostics = {} },
+    }, 1000, bufnr)
+
+    for _, action in ipairs(response and response.result or {}) do
+        if not action.edit then
+            local resolved = client:request_sync('codeAction/resolve', action, 1000, bufnr)
+            action = resolved and resolved.result or action
+        end
+        if action.edit then
+            vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
+        end
+    end
+
+    vim.lsp.buf.format({ bufnr = bufnr, id = client.id, timeout_ms = 1000 })
+    return true
+end
+
+-- Format on save (Python)
+vim.api.nvim_create_autocmd('BufWritePre', {
+    group = vim.api.nvim_create_augroup('RuffFormatOnSave', { clear = true }),
+    pattern = { '*.py', '*.pyi' },
+    callback = function(args)
+        ruff_format(args.buf)
+    end,
+})
+
 -- 3. LspAttach Autocmd (replaces passing on_attach to every server)
 vim.api.nvim_create_autocmd('LspAttach', {
     group = vim.api.nvim_create_augroup('UserLspConfig', { clear = true }),
     callback = function(args)
         local bufnr = args.buf
         vim.bo[bufnr].omnifunc = 'v:lua.vim.lsp.omnifunc'
+
+        -- leave hover (K) to ty
+        local client = vim.lsp.get_client_by_id(args.data.client_id)
+        if client and client.name == 'ruff' then
+            client.server_capabilities.hoverProvider = false
+        end
 
         local bufopts = { noremap = true, silent = true, buffer = bufnr }
         vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, bufopts)
@@ -51,7 +92,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
         vim.keymap.set('n', '<space>ca', vim.lsp.buf.code_action, bufopts)
         vim.keymap.set('n', 'gr', vim.lsp.buf.references, bufopts)
         vim.keymap.set('n', '<space>f', function()
-            vim.lsp.buf.format({ async = true })
+            if not ruff_format(bufnr) then
+                vim.lsp.buf.format({ async = true })
+            end
         end, bufopts)
     end,
 })
@@ -70,7 +113,8 @@ local servers = {
     gopls    = require('config.lsp.gopls'),
     eslint   = require('config.lsp.eslint'),
     ast_grep = require('config.lsp.ast_grep'),
-    pylsp    = require('config.lsp.pylsp'),
+    ty       = require('config.lsp.ty'),
+    ruff     = require('config.lsp.ruff'),
     lua_ls   = require('config.lsp.lua_ls'),
     ts_ls    = require('config.lsp.ts_ls'),
 }
